@@ -122,10 +122,12 @@ export default function Home() {
         });
       },
       onError: (err) => {
+        const apiMsg = (err.data as { error?: string } | null)?.error;
+        const description = apiMsg || err.message || "网络错误或参数不正确";
         toast({
           variant: "destructive",
           title: "生成失败",
-          description: err.error || "网络错误或参数不正确",
+          description,
         });
       }
     });
