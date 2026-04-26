@@ -18,6 +18,18 @@ interface VibeInput {
   strength: number;
 }
 
+async function callNovelAI(payload: object, apiKey: string): Promise<Response> {
+  return fetch(NOVELAI_API_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      Accept: "application/x-zip-compressed, */*",
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
 router.post("/novelai/generate", async (req, res) => {
   const {
     apiKey,
@@ -86,7 +98,6 @@ router.post("/novelai/generate", async (req, res) => {
 
   const hasCharacters = charPositiveCaptions.length > 0;
 
-
   // Build vibe transfer arrays
   const hasVibes = vibes.length > 0;
   const referenceImageMultiple = vibes.map(v => v.imageBase64);
@@ -117,7 +128,6 @@ router.post("/novelai/generate", async (req, res) => {
       cfg_rescale: 0,
       noise_schedule: noiseSchedule,
       legacy_v3_extend: false,
-      skip_cfg_above_sigma: null,
       use_coords: false,
       noise: 0,
       extra_noise_seed: actualSeed,
@@ -152,39 +162,40 @@ router.post("/novelai/generate", async (req, res) => {
     },
   };
 
+  const parseNovelAIError = async (response: Response): Promise<string> => {
+    const status = response.status;
+    if (status === 401) return "API Key 无效，请检查后重试";
+    if (status === 402) return "账户点数不足，请充值后再试";
+    if (status === 429) return "请求过于频繁，请稍后再试";
+    try {
+      const body = await response.text();
+      console.error(`[NovelAI] ${status} response body:`, body.slice(0, 500));
+      const parsed = JSON.parse(body) as { message?: string };
+      if (parsed.message) return `NovelAI 错误: ${parsed.message}`;
+    } catch {
+      // ignore parse errors
+    }
+    return `NovelAI 错误: ${status}`;
+  };
+
+  // Attempt with one automatic retry on 500
   let novelaiResponse: Response;
   try {
-    novelaiResponse = await fetch(NOVELAI_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        Accept: "application/x-zip-compressed, */*",
-      },
-      body: JSON.stringify(novelaiPayload),
-    });
+    novelaiResponse = await callNovelAI(novelaiPayload, apiKey);
+
+    // Retry once on 500 (transient server errors)
+    if (novelaiResponse.status === 500) {
+      console.warn("[NovelAI] Got 500, retrying in 1s...");
+      await new Promise(r => setTimeout(r, 1000));
+      novelaiResponse = await callNovelAI(novelaiPayload, apiKey);
+    }
   } catch (err) {
     res.status(500).json({ error: "无法连接到 NovelAI 服务" });
     return;
   }
 
   if (!novelaiResponse.ok) {
-    let errorMessage = `NovelAI 错误: ${novelaiResponse.status}`;
-    if (novelaiResponse.status === 401) {
-      errorMessage = "API Key 无效，请检查后重试";
-    } else if (novelaiResponse.status === 402) {
-      errorMessage = "账户点数不足，请充值后再试";
-    } else if (novelaiResponse.status === 429) {
-      errorMessage = "请求过于频繁，请稍后再试";
-    } else {
-      try {
-        const errBody = await novelaiResponse.text();
-        const parsed = JSON.parse(errBody) as { message?: string };
-        if (parsed.message) errorMessage = `NovelAI 错误: ${parsed.message}`;
-      } catch {
-        // ignore
-      }
-    }
+    const errorMessage = await parseNovelAIError(novelaiResponse);
     res.status(novelaiResponse.status >= 500 ? 500 : novelaiResponse.status).json({ error: errorMessage });
     return;
   }
