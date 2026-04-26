@@ -55,6 +55,7 @@ router.post("/novelai/generate", async (req, res) => {
   const isV4Model = model.startsWith("nai-diffusion-4") || model.startsWith("nai-diffusion-4-5");
 
   const novelaiPayload = {
+    input: prompt,
     model,
     action: "generate",
     parameters: {
