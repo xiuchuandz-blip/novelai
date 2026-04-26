@@ -5,6 +5,11 @@ const router: IRouter = Router();
 
 const NOVELAI_API_URL = "https://image.novelai.net/ai/generate-image";
 
+interface CharacterInput {
+  prompt: string;
+  negativePrompt?: string;
+}
+
 router.post("/novelai/generate", async (req, res) => {
   const {
     apiKey,
@@ -17,11 +22,12 @@ router.post("/novelai/generate", async (req, res) => {
     scale = 6,
     seed = -1,
     sampler = "k_euler",
-    noiseSchedule = "karras",
+    noiseSchedule = "native",
     qualityToggle = true,
     ucPreset = 0,
     smea = false,
     smeaDyn = false,
+    characters = [],
   } = req.body as {
     apiKey?: string;
     model?: string;
@@ -38,6 +44,7 @@ router.post("/novelai/generate", async (req, res) => {
     ucPreset?: number;
     smea?: boolean;
     smeaDyn?: boolean;
+    characters?: CharacterInput[];
   };
 
   if (!apiKey) {
@@ -52,7 +59,22 @@ router.post("/novelai/generate", async (req, res) => {
 
   const actualSeed = seed === -1 ? Math.floor(Math.random() * 4294967295) : seed;
 
-  const isV4Model = model.startsWith("nai-diffusion-4") || model.startsWith("nai-diffusion-4-5");
+  const isV4Model = model.startsWith("nai-diffusion-4");
+
+  // Build char_captions for v4_prompt (positive prompts per character)
+  const charPositiveCaptions = characters
+    .filter(c => c.prompt?.trim())
+    .map(c => ({
+      char_caption: c.prompt.trim(),
+      centers: [{ x: 0.5, y: 0.5 }],
+    }));
+
+  // Build char_captions for v4_negative_prompt (negative prompts per character)
+  const charNegativeCaptions = characters.map(c => ({
+    char_caption: (c.negativePrompt ?? "").trim(),
+  }));
+
+  const hasCharacters = charPositiveCaptions.length > 0;
 
   const novelaiPayload = {
     input: prompt,
@@ -82,24 +104,22 @@ router.post("/novelai/generate", async (req, res) => {
       use_coords: false,
       noise: 0,
       extra_noise_seed: actualSeed,
-      // Top-level prompt/uc required by all model versions
       prompt,
       negative_prompt: negativePrompt,
-      // V4+ extended prompt format
       ...(isV4Model && {
         characterPrompts: [],
         v4_prompt: {
           caption: {
             base_caption: prompt,
-            char_captions: [],
+            char_captions: charPositiveCaptions,
           },
           use_coords: false,
-          use_order: true,
+          use_order: hasCharacters,
         },
         v4_negative_prompt: {
           caption: {
             base_caption: negativePrompt,
-            char_captions: [],
+            char_captions: charNegativeCaptions,
           },
           legacy_uc: false,
         },

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useGenerateImage } from "@workspace/api-client-react";
@@ -20,7 +20,7 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { useLocalStorage } from "@/hooks/use-local-storage";
-import { Download, Sparkles, Loader2, RefreshCw, Wand2, History } from "lucide-react";
+import { Download, Sparkles, Loader2, RefreshCw, Wand2, History, Plus, Trash2, User } from "lucide-react";
 
 const formSchema = z.object({
   apiKey: z.string().min(1, "请输入 NovelAI API Key"),
@@ -42,6 +42,12 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+interface CharacterEntry {
+  id: string;
+  prompt: string;
+  negativePrompt: string;
+}
+
 interface HistoryItem {
   id: string;
   imageBase64: string;
@@ -55,13 +61,14 @@ export default function Home() {
   const [apiKey, setApiKey] = useLocalStorage<string>("novelai_api_key", "");
   const [history, setHistory] = useLocalStorage<HistoryItem[]>("novelai_history", []);
   const [currentImage, setCurrentImage] = useState<string | null>(null);
+  const [characters, setCharacters] = useState<CharacterEntry[]>([]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       apiKey: apiKey,
       model: "nai-diffusion-4-5-full",
-      prompt: "masterpiece, best quality, 1girl, solo, highly detailed",
+      prompt: "masterpiece, best quality, highly detailed, scenic background",
       negativePrompt: "nsfw, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry",
       width: 832,
       height: 1216,
@@ -90,19 +97,34 @@ export default function Home() {
   const mutateFnRef = useRef(generateImage.mutate);
   mutateFnRef.current = generateImage.mutate;
 
+  const addCharacter = () => {
+    setCharacters(prev => [
+      ...prev,
+      { id: Math.random().toString(36).substring(2, 9), prompt: "", negativePrompt: "" }
+    ]);
+  };
+
+  const removeCharacter = (id: string) => {
+    setCharacters(prev => prev.filter(c => c.id !== id));
+  };
+
+  const updateCharacter = (id: string, field: "prompt" | "negativePrompt", value: string) => {
+    setCharacters(prev => prev.map(c => c.id === id ? { ...c, [field]: value } : c));
+  };
+
   const onSubmit = (data: FormValues) => {
-    // If seed is -1, generate a random positive 32-bit integer
     const finalSeed = data.seed === -1 ? Math.floor(Math.random() * 4294967295) : data.seed;
-    
+
     const payload = {
       ...data,
       seed: finalSeed,
+      characters: characters.map(c => ({ prompt: c.prompt, negativePrompt: c.negativePrompt })),
     };
 
     mutateFnRef.current({ data: payload }, {
       onSuccess: (res) => {
         setCurrentImage(res.imageBase64);
-        
+
         const newHistoryItem: HistoryItem = {
           id: Math.random().toString(36).substring(2, 9),
           imageBase64: res.imageBase64,
@@ -110,12 +132,12 @@ export default function Home() {
           seed: res.seed,
           timestamp: Date.now(),
         };
-        
+
         setHistory(prev => {
           const next = [newHistoryItem, ...prev].slice(0, 10);
           return next;
         });
-        
+
         toast({
           title: "生成成功",
           description: `种子: ${res.seed}`,
@@ -164,7 +186,7 @@ export default function Home() {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            
+
             {/* Global Settings */}
             <div className="space-y-4">
               <FormField
@@ -205,7 +227,7 @@ export default function Home() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="sampler"
@@ -256,21 +278,22 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Prompts */}
+            {/* Base Prompts */}
             <div className="space-y-4">
               <FormField
                 control={form.control}
                 name="prompt"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-primary/90 flex items-center justify-between">
-                      正向提示词
+                    <FormLabel className="text-primary/90">
+                      基础正向提示词
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">画风 / 场景 / 质量</span>
                     </FormLabel>
                     <FormControl>
-                      <Textarea 
-                        placeholder="描述你想要生成的画面..." 
-                        className="min-h-[120px] resize-none font-mono text-sm leading-relaxed bg-background/50"
-                        {...field} 
+                      <Textarea
+                        placeholder="描述整体画风和场景，如：masterpiece, anime style, outdoor..."
+                        className="min-h-[100px] resize-none font-mono text-sm leading-relaxed bg-background/50"
+                        {...field}
                       />
                     </FormControl>
                     <FormMessage />
@@ -283,12 +306,15 @@ export default function Home() {
                 name="negativePrompt"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-destructive/80">反向提示词</FormLabel>
+                    <FormLabel className="text-destructive/80">
+                      基础反向提示词
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">整体排除</span>
+                    </FormLabel>
                     <FormControl>
-                      <Textarea 
-                        placeholder="描述你不想要的元素..." 
-                        className="min-h-[80px] resize-none font-mono text-sm leading-relaxed bg-background/50"
-                        {...field} 
+                      <Textarea
+                        placeholder="描述你不想要的元素..."
+                        className="min-h-[70px] resize-none font-mono text-sm leading-relaxed bg-background/50"
+                        {...field}
                       />
                     </FormControl>
                     <FormMessage />
@@ -297,8 +323,78 @@ export default function Home() {
               />
             </div>
 
+            {/* Character Prompts */}
+            <div className="space-y-3 pt-2 border-t border-border/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="text-sm font-medium flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-primary/70" />
+                    角色提示词
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">描述画面中每个具体角色</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addCharacter}
+                  className="h-7 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10"
+                >
+                  <Plus className="w-3 h-3" />
+                  添加角色
+                </Button>
+              </div>
+
+              {characters.length === 0 && (
+                <div className="rounded-md border border-dashed border-border/60 p-4 text-center text-xs text-muted-foreground/60">
+                  暂无角色 — 点击"添加角色"为画面中的人物单独设定提示词
+                </div>
+              )}
+
+              {characters.map((char, idx) => (
+                <div
+                  key={char.id}
+                  className="rounded-md border border-border/60 bg-background/30 overflow-hidden"
+                >
+                  <div className="flex items-center justify-between px-3 py-2 bg-primary/5 border-b border-border/40">
+                    <span className="text-xs font-medium text-primary/80 flex items-center gap-1.5">
+                      <User className="w-3 h-3" />
+                      角色 {idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeCharacter(char.id)}
+                      className="text-muted-foreground/50 hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="p-3 space-y-2.5">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-primary/70">正向提示词</Label>
+                      <Textarea
+                        value={char.prompt}
+                        onChange={e => updateCharacter(char.id, "prompt", e.target.value)}
+                        placeholder="角色外貌特征，如：1girl, long red hair, blue eyes, school uniform..."
+                        className="min-h-[70px] resize-none font-mono text-xs leading-relaxed bg-background/50"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-destructive/70">反向提示词</Label>
+                      <Textarea
+                        value={char.negativePrompt}
+                        onChange={e => updateCharacter(char.id, "negativePrompt", e.target.value)}
+                        placeholder="该角色不想要的特征（可留空）..."
+                        className="min-h-[50px] resize-none font-mono text-xs leading-relaxed bg-background/50"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             {/* Dimensions */}
-            <div className="space-y-3">
+            <div className="space-y-3 pt-2 border-t border-border/50">
               <div className="flex items-center justify-between">
                 <Label className="text-muted-foreground">分辨率</Label>
                 <span className="text-xs font-mono bg-secondary px-2 py-1 rounded-md text-secondary-foreground">
@@ -373,7 +469,7 @@ export default function Home() {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="seed"
@@ -382,16 +478,16 @@ export default function Home() {
                     <FormLabel className="text-muted-foreground">随机种子 (Seed)</FormLabel>
                     <div className="flex gap-2">
                       <FormControl>
-                        <Input 
-                          type="number" 
-                          {...field} 
+                        <Input
+                          type="number"
+                          {...field}
                           onChange={e => field.onChange(parseInt(e.target.value))}
-                          className="font-mono text-sm bg-background/50" 
+                          className="font-mono text-sm bg-background/50"
                         />
                       </FormControl>
-                      <Button 
-                        type="button" 
-                        variant="secondary" 
+                      <Button
+                        type="button"
+                        variant="secondary"
                         onClick={() => field.onChange(-1)}
                         title="设为随机 (-1)"
                       >
@@ -403,7 +499,7 @@ export default function Home() {
               />
             </div>
 
-            {/* Advanced Checkboxes */}
+            {/* Advanced */}
             <div className="space-y-4 pt-4 border-t border-border/50">
               <FormField
                 control={form.control}
@@ -452,7 +548,7 @@ export default function Home() {
                   </FormItem>
                 )}
               />
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -471,7 +567,7 @@ export default function Home() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="smeaDyn"
@@ -492,9 +588,9 @@ export default function Home() {
               </div>
             </div>
 
-            <Button 
-              type="submit" 
-              size="lg" 
+            <Button
+              type="submit"
+              size="lg"
               className="w-full text-base font-semibold shadow-lg shadow-primary/20 h-14"
               disabled={isGenerating}
             >
@@ -514,24 +610,23 @@ export default function Home() {
         </Form>
       </aside>
 
-      {/* Right Content Area: Viewer & History */}
+      {/* Right Content Area */}
       <main className="flex-1 flex flex-col h-screen bg-black/40 relative">
-        
-        {/* Main Image Viewer */}
+
         <div className="flex-1 flex items-center justify-center p-8 relative">
           <div className="absolute inset-0 pointer-events-none opacity-20 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-primary/30 via-background to-background mix-blend-screen" />
-          
+
           {currentImage ? (
             <div className="relative group max-h-full max-w-full rounded-md border border-white/10 shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-500">
-              <img 
-                src={`data:image/png;base64,${currentImage}`} 
-                alt="Generated result" 
+              <img
+                src={`data:image/png;base64,${currentImage}`}
+                alt="Generated result"
                 className="object-contain max-h-[calc(100vh-200px)] max-w-full"
               />
               <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                <Button 
-                  size="lg" 
-                  variant="secondary" 
+                <Button
+                  size="lg"
+                  variant="secondary"
                   className="rounded-full shadow-xl"
                   onClick={() => handleDownload(currentImage, history[0]?.seed || 0)}
                 >
@@ -546,7 +641,7 @@ export default function Home() {
                 <Loader2 className="w-10 h-10 animate-spin absolute" />
                 <div className="absolute inset-0 bg-primary/10 animate-ping rounded-xl"></div>
               </div>
-              <p className="text-lg tracking-widest font-light">解析空间潜空间中...</p>
+              <p className="text-lg tracking-widest font-light">解析潜空间中...</p>
             </div>
           ) : (
             <div className="text-muted-foreground/50 flex flex-col items-center">
@@ -571,14 +666,14 @@ export default function Home() {
                   key={item.id}
                   onClick={() => setCurrentImage(item.imageBase64)}
                   className={`relative shrink-0 rounded-md overflow-hidden aspect-square h-20 transition-all ${
-                    currentImage === item.imageBase64 
-                      ? "ring-2 ring-primary ring-offset-2 ring-offset-background scale-105" 
+                    currentImage === item.imageBase64
+                      ? "ring-2 ring-primary ring-offset-2 ring-offset-background scale-105"
                       : "opacity-60 hover:opacity-100 hover:scale-105"
                   }`}
                 >
-                  <img 
-                    src={`data:image/png;base64,${item.imageBase64}`} 
-                    alt={`History ${item.seed}`} 
+                  <img
+                    src={`data:image/png;base64,${item.imageBase64}`}
+                    alt={`History ${item.seed}`}
                     className="w-full h-full object-cover"
                   />
                 </button>
