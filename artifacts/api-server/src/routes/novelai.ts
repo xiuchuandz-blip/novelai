@@ -8,7 +8,7 @@ const NOVELAI_API_URL = "https://api.novelai.net/ai/generate-image";
 router.post("/novelai/generate", async (req, res) => {
   const {
     apiKey,
-    model = "nai-diffusion-4-full",
+    model = "nai-diffusion-4-5-full",
     prompt,
     negativePrompt = "",
     width = 832,
