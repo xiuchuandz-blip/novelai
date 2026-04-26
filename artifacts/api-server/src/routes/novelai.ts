@@ -3,7 +3,7 @@ import AdmZip from "adm-zip";
 
 const router: IRouter = Router();
 
-const NOVELAI_API_URL = "https://api.novelai.net/ai/generate-image";
+const NOVELAI_API_URL = "https://image.novelai.net/ai/generate-image";
 
 router.post("/novelai/generate", async (req, res) => {
   const {
