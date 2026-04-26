@@ -8,3 +8,32 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface GenerateImageRequest {
+  /** User's NovelAI API key */
+  apiKey: string;
+  model?: string;
+  prompt: string;
+  negativePrompt?: string;
+  width?: number;
+  height?: number;
+  steps?: number;
+  scale?: number;
+  seed?: number;
+  sampler?: string;
+  noiseSchedule?: string;
+  qualityToggle?: boolean;
+  smea?: boolean;
+  smeaDyn?: boolean;
+}
+
+export interface GenerateImageResult {
+  /** Base64-encoded PNG image data */
+  imageBase64: string;
+  /** Seed used for generation */
+  seed: number;
+}
+
+export interface ApiError {
+  error: string;
+}

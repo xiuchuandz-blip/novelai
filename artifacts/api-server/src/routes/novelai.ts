@@ -1,0 +1,163 @@
+import { Router, type IRouter } from "express";
+import AdmZip from "adm-zip";
+
+const router: IRouter = Router();
+
+const NOVELAI_API_URL = "https://api.novelai.net/ai/generate-image";
+
+router.post("/novelai/generate", async (req, res) => {
+  const {
+    apiKey,
+    model = "nai-diffusion-4-5",
+    prompt,
+    negativePrompt = "",
+    width = 832,
+    height = 1216,
+    steps = 28,
+    scale = 6,
+    seed = -1,
+    sampler = "k_euler",
+    noiseSchedule = "karras",
+    qualityToggle = true,
+    smea = false,
+    smeaDyn = false,
+  } = req.body as {
+    apiKey?: string;
+    model?: string;
+    prompt?: string;
+    negativePrompt?: string;
+    width?: number;
+    height?: number;
+    steps?: number;
+    scale?: number;
+    seed?: number;
+    sampler?: string;
+    noiseSchedule?: string;
+    qualityToggle?: boolean;
+    smea?: boolean;
+    smeaDyn?: boolean;
+  };
+
+  if (!apiKey) {
+    res.status(400).json({ error: "缺少 API Key" });
+    return;
+  }
+
+  if (!prompt) {
+    res.status(400).json({ error: "提示词不能为空" });
+    return;
+  }
+
+  const actualSeed = seed === -1 ? Math.floor(Math.random() * 4294967295) : seed;
+
+  const novelaiPayload = {
+    model,
+    action: "generate",
+    parameters: {
+      params_version: 3,
+      width,
+      height,
+      scale,
+      sampler,
+      steps,
+      seed: actualSeed,
+      n_samples: 1,
+      ucPreset: 0,
+      qualityToggle,
+      sm: smea,
+      sm_dyn: smeaDyn,
+      dynamic_thresholding: false,
+      controlnet_strength: 1,
+      legacy: false,
+      add_original_image: true,
+      cfg_rescale: 0,
+      noise_schedule: noiseSchedule,
+      legacy_v3_extend: false,
+      skip_cfg_above_sigma: null,
+      use_coords: false,
+      noise: 0,
+      extra_noise_seed: actualSeed,
+      characterPrompts: [],
+      v4_prompt: {
+        caption: {
+          base_caption: prompt,
+          char_captions: [],
+        },
+        use_coords: false,
+        use_order: true,
+      },
+      v4_negative_prompt: {
+        caption: {
+          base_caption: negativePrompt,
+          char_captions: [],
+        },
+        legacy_uc: false,
+      },
+      deliberate_euler_ancestral_bug: false,
+      prefer_brownian: true,
+    },
+  };
+
+  let novelaiResponse: Response;
+  try {
+    novelaiResponse = await fetch(NOVELAI_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "application/x-zip-compressed, */*",
+      },
+      body: JSON.stringify(novelaiPayload),
+    });
+  } catch (err) {
+    res.status(500).json({ error: "无法连接到 NovelAI 服务" });
+    return;
+  }
+
+  if (!novelaiResponse.ok) {
+    let errorMessage = `NovelAI 错误: ${novelaiResponse.status}`;
+    if (novelaiResponse.status === 401) {
+      errorMessage = "API Key 无效，请检查后重试";
+    } else if (novelaiResponse.status === 402) {
+      errorMessage = "账户点数不足，请充值后再试";
+    } else if (novelaiResponse.status === 429) {
+      errorMessage = "请求过于频繁，请稍后再试";
+    } else {
+      try {
+        const errBody = await novelaiResponse.text();
+        const parsed = JSON.parse(errBody) as { message?: string };
+        if (parsed.message) errorMessage = `NovelAI 错误: ${parsed.message}`;
+      } catch {
+        // ignore
+      }
+    }
+    res.status(novelaiResponse.status >= 500 ? 500 : novelaiResponse.status).json({ error: errorMessage });
+    return;
+  }
+
+  const zipBuffer = Buffer.from(await novelaiResponse.arrayBuffer());
+
+  let imageBase64: string;
+  try {
+    const zip = new AdmZip(zipBuffer);
+    const entries = zip.getEntries();
+    const imageEntry = entries.find(
+      (e) => e.entryName.endsWith(".png") || e.entryName.endsWith(".jpg") || e.entryName.endsWith(".webp"),
+    );
+
+    if (!imageEntry) {
+      res.status(500).json({ error: "从 NovelAI 收到无效响应（未找到图片）" });
+      return;
+    }
+
+    const imageBuffer = imageEntry.getData();
+    imageBase64 = imageBuffer.toString("base64");
+  } catch (err) {
+    res.status(500).json({ error: "解析图片数据失败" });
+    return;
+  }
+
+  res.json({ imageBase64, seed: actualSeed });
+});
+
+export default router;

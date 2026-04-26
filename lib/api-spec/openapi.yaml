@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: novelai
+    description: NovelAI image generation proxy
 paths:
   /healthz:
     get:
@@ -24,6 +26,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /novelai/generate:
+    post:
+      operationId: generateImage
+      tags: [novelai]
+      summary: Generate image via NovelAI
+      description: Proxies image generation request to NovelAI API and returns a base64-encoded PNG image.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateImageRequest"
+      responses:
+        "200":
+          description: Image generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateImageResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Invalid API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Server or NovelAI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +72,69 @@ components:
           type: string
       required:
         - status
-
+    GenerateImageRequest:
+      type: object
+      properties:
+        apiKey:
+          type: string
+          description: User's NovelAI API key
+        model:
+          type: string
+          default: nai-diffusion-4-5
+        prompt:
+          type: string
+        negativePrompt:
+          type: string
+          default: ""
+        width:
+          type: integer
+          default: 832
+        height:
+          type: integer
+          default: 1216
+        steps:
+          type: integer
+          default: 28
+        scale:
+          type: number
+          default: 6.0
+        seed:
+          type: integer
+          default: -1
+        sampler:
+          type: string
+          default: k_euler
+        noiseSchedule:
+          type: string
+          default: karras
+        qualityToggle:
+          type: boolean
+          default: true
+        smea:
+          type: boolean
+          default: false
+        smeaDyn:
+          type: boolean
+          default: false
+      required:
+        - apiKey
+        - prompt
+    GenerateImageResult:
+      type: object
+      properties:
+        imageBase64:
+          type: string
+          description: Base64-encoded PNG image data
+        seed:
+          type: integer
+          description: Seed used for generation
+      required:
+        - imageBase64
+        - seed
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

@@ -5,18 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ApiError,
+  GenerateImageRequest,
+  GenerateImageResult,
+  HealthStatus,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +107,90 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Proxies image generation request to NovelAI API and returns a base64-encoded PNG image.
+ * @summary Generate image via NovelAI
+ */
+export const getGenerateImageUrl = () => {
+  return `/api/novelai/generate`;
+};
+
+export const generateImage = async (
+  generateImageRequest: GenerateImageRequest,
+  options?: RequestInit,
+): Promise<GenerateImageResult> => {
+  return customFetch<GenerateImageResult>(getGenerateImageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateImageRequest),
+  });
+};
+
+export const getGenerateImageMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateImage>>,
+    TError,
+    { data: BodyType<GenerateImageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateImage>>,
+  TError,
+  { data: BodyType<GenerateImageRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateImage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateImage>>,
+    { data: BodyType<GenerateImageRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateImage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateImage>>
+>;
+export type GenerateImageMutationBody = BodyType<GenerateImageRequest>;
+export type GenerateImageMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Generate image via NovelAI
+ */
+export const useGenerateImage = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateImage>>,
+    TError,
+    { data: BodyType<GenerateImageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateImage>>,
+  TError,
+  { data: BodyType<GenerateImageRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateImageMutationOptions(options));
+};

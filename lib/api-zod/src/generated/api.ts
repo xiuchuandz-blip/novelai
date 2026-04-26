@@ -14,3 +14,42 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Proxies image generation request to NovelAI API and returns a base64-encoded PNG image.
+ * @summary Generate image via NovelAI
+ */
+export const generateImageBodyModelDefault = `nai-diffusion-4-5`;
+export const generateImageBodyNegativePromptDefault = ``;
+export const generateImageBodyWidthDefault = 832;
+export const generateImageBodyHeightDefault = 1216;
+export const generateImageBodyStepsDefault = 28;
+export const generateImageBodyScaleDefault = 6;
+export const generateImageBodySeedDefault = -1;
+export const generateImageBodySamplerDefault = `k_euler`;
+export const generateImageBodyNoiseScheduleDefault = `karras`;
+export const generateImageBodyQualityToggleDefault = true;
+export const generateImageBodySmeaDefault = false;
+export const generateImageBodySmeaDynDefault = false;
+
+export const GenerateImageBody = zod.object({
+  apiKey: zod.string().describe("User's NovelAI API key"),
+  model: zod.string().default(generateImageBodyModelDefault),
+  prompt: zod.string(),
+  negativePrompt: zod.string().default(generateImageBodyNegativePromptDefault),
+  width: zod.number().default(generateImageBodyWidthDefault),
+  height: zod.number().default(generateImageBodyHeightDefault),
+  steps: zod.number().default(generateImageBodyStepsDefault),
+  scale: zod.number().default(generateImageBodyScaleDefault),
+  seed: zod.number().default(generateImageBodySeedDefault),
+  sampler: zod.string().default(generateImageBodySamplerDefault),
+  noiseSchedule: zod.string().default(generateImageBodyNoiseScheduleDefault),
+  qualityToggle: zod.boolean().default(generateImageBodyQualityToggleDefault),
+  smea: zod.boolean().default(generateImageBodySmeaDefault),
+  smeaDyn: zod.boolean().default(generateImageBodySmeaDynDefault),
+});
+
+export const GenerateImageResponse = zod.object({
+  imageBase64: zod.string().describe("Base64-encoded PNG image data"),
+  seed: zod.number().describe("Seed used for generation"),
+});

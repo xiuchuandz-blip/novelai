@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./apiError";
+export * from "./generateImageRequest";
+export * from "./generateImageResult";
 export * from "./healthStatus";

@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "NovelAI 图片生成器"
+version = "1.0.0"
+id = "artifacts/novelai-gen"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21077
+
+[services.development]
+run = "pnpm --filter @workspace/novelai-gen run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/novelai-gen", "run", "build" ]
+publicDir = "artifacts/novelai-gen/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21077"
+BASE_PATH = "/"
