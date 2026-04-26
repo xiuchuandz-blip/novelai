@@ -35,6 +35,7 @@ const formSchema = z.object({
   sampler: z.string().optional(),
   noiseSchedule: z.string().optional(),
   qualityToggle: z.boolean().optional(),
+  ucPreset: z.number().optional(),
   smea: z.boolean().optional(),
   smeaDyn: z.boolean().optional(),
 });
@@ -70,6 +71,7 @@ export default function Home() {
       sampler: "k_euler",
       noiseSchedule: "native",
       qualityToggle: true,
+      ucPreset: 0,
       smea: false,
       smeaDyn: false,
     },
@@ -415,9 +417,36 @@ export default function Home() {
                     <div className="space-y-1 leading-none">
                       <FormLabel>自动添加质量标签</FormLabel>
                       <p className="text-xs text-muted-foreground">
-                        在提示词末尾自动追加官方推荐的质量增强标签
+                        在提示词开头自动追加官方推荐的质量增强标签
                       </p>
                     </div>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="ucPreset"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-muted-foreground">负面内容预设 (UC Preset)</FormLabel>
+                    <p className="text-xs text-muted-foreground -mt-1 mb-1">控制自动追加到反向提示词的过滤强度</p>
+                    <Select
+                      onValueChange={(v) => field.onChange(parseInt(v))}
+                      value={String(field.value ?? 0)}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="bg-background/50">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="0">Heavy（严格过滤，推荐）</SelectItem>
+                        <SelectItem value="1">Light（轻度过滤）</SelectItem>
+                        <SelectItem value="2">Human Focus（专注人物）</SelectItem>
+                        <SelectItem value="3">None（无预设）</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </FormItem>
                 )}
               />

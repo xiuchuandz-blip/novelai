@@ -19,6 +19,7 @@ router.post("/novelai/generate", async (req, res) => {
     sampler = "k_euler",
     noiseSchedule = "karras",
     qualityToggle = true,
+    ucPreset = 0,
     smea = false,
     smeaDyn = false,
   } = req.body as {
@@ -34,6 +35,7 @@ router.post("/novelai/generate", async (req, res) => {
     sampler?: string;
     noiseSchedule?: string;
     qualityToggle?: boolean;
+    ucPreset?: number;
     smea?: boolean;
     smeaDyn?: boolean;
   };
@@ -62,7 +64,7 @@ router.post("/novelai/generate", async (req, res) => {
       steps,
       seed: actualSeed,
       n_samples: 1,
-      ucPreset: 0,
+      ucPreset,
       qualityToggle,
       sm: smea,
       sm_dyn: smeaDyn,
