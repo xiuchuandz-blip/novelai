@@ -86,21 +86,6 @@ router.post("/novelai/generate", async (req, res) => {
 
   const hasCharacters = charPositiveCaptions.length > 0;
 
-  // Build characterPrompts array (V4) — includes per-character reference images
-  const characterPrompts = characters
-    .filter(c => c.prompt?.trim())
-    .map(c => {
-      const entry: Record<string, unknown> = {
-        prompt: c.prompt.trim(),
-        uc: (c.negativePrompt ?? "").trim(),
-        center: { x: 0.5, y: 0.5 },
-      };
-      if (c.referenceImage) {
-        entry.reference_image = c.referenceImage;
-        entry.reference_strength = c.referenceStrength ?? 0.6;
-      }
-      return entry;
-    });
 
   // Build vibe transfer arrays
   const hasVibes = vibes.length > 0;
@@ -145,7 +130,7 @@ router.post("/novelai/generate", async (req, res) => {
         reference_strength_multiple: referenceStrengthMultiple,
       }),
       ...(isV4Model && {
-        characterPrompts,
+        characterPrompts: [],
         v4_prompt: {
           caption: {
             base_caption: prompt,
