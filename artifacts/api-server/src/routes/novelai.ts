@@ -178,17 +178,9 @@ router.post("/novelai/generate", async (req, res) => {
     return `NovelAI 错误: ${status}`;
   };
 
-  // Attempt with one automatic retry on 500
   let novelaiResponse: Response;
   try {
     novelaiResponse = await callNovelAI(novelaiPayload, apiKey);
-
-    // Retry once on 500 (transient server errors)
-    if (novelaiResponse.status === 500) {
-      console.warn("[NovelAI] Got 500, retrying in 1s...");
-      await new Promise(r => setTimeout(r, 1000));
-      novelaiResponse = await callNovelAI(novelaiPayload, apiKey);
-    }
   } catch (err) {
     res.status(500).json({ error: "无法连接到 NovelAI 服务" });
     return;
