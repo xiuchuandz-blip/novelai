@@ -8,7 +8,7 @@ const NOVELAI_API_URL = "https://api.novelai.net/ai/generate-image";
 router.post("/novelai/generate", async (req, res) => {
   const {
     apiKey,
-    model = "nai-diffusion-4-5",
+    model = "nai-diffusion-4-full",
     prompt,
     negativePrompt = "",
     width = 832,
@@ -52,11 +52,13 @@ router.post("/novelai/generate", async (req, res) => {
 
   const actualSeed = seed === -1 ? Math.floor(Math.random() * 4294967295) : seed;
 
+  const isV4Model = model.startsWith("nai-diffusion-4") || model.startsWith("nai-diffusion-4-5");
+
   const novelaiPayload = {
     model,
     action: "generate",
     parameters: {
-      params_version: 3,
+      params_version: isV4Model ? 3 : 1,
       width,
       height,
       scale,
@@ -79,24 +81,30 @@ router.post("/novelai/generate", async (req, res) => {
       use_coords: false,
       noise: 0,
       extra_noise_seed: actualSeed,
-      characterPrompts: [],
-      v4_prompt: {
-        caption: {
-          base_caption: prompt,
-          char_captions: [],
+      // Top-level prompt/uc required by all model versions
+      prompt,
+      negative_prompt: negativePrompt,
+      // V4+ extended prompt format
+      ...(isV4Model && {
+        characterPrompts: [],
+        v4_prompt: {
+          caption: {
+            base_caption: prompt,
+            char_captions: [],
+          },
+          use_coords: false,
+          use_order: true,
         },
-        use_coords: false,
-        use_order: true,
-      },
-      v4_negative_prompt: {
-        caption: {
-          base_caption: negativePrompt,
-          char_captions: [],
+        v4_negative_prompt: {
+          caption: {
+            base_caption: negativePrompt,
+            char_captions: [],
+          },
+          legacy_uc: false,
         },
-        legacy_uc: false,
-      },
-      deliberate_euler_ancestral_bug: false,
-      prefer_brownian: true,
+        deliberate_euler_ancestral_bug: false,
+        prefer_brownian: true,
+      }),
     },
   };
 

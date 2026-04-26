@@ -60,7 +60,7 @@ export default function Home() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       apiKey: apiKey,
-      model: "nai-diffusion-4-5",
+      model: "nai-diffusion-4-full",
       prompt: "masterpiece, best quality, 1girl, solo, highly detailed",
       negativePrompt: "nsfw, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry",
       width: 832,
@@ -195,11 +195,11 @@ export default function Home() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="nai-diffusion-4-5">V4.5 Full（最新推荐）</SelectItem>
-                          <SelectItem value="nai-diffusion-4-5-curated">V4.5 Curated（精选，推荐流式）</SelectItem>
-                          <SelectItem value="nai-diffusion-4-full">V4 Full（旧版）</SelectItem>
-                          <SelectItem value="nai-diffusion-4-curated-preview">V4 Curated（旧版精选）</SelectItem>
-                          <SelectItem value="nai-diffusion-3">V3 Anime（旧版）</SelectItem>
+                          <SelectItem value="nai-diffusion-4-full">V4 Full（推荐，稳定）</SelectItem>
+                          <SelectItem value="nai-diffusion-4-curated-preview">V4 Curated（精选）</SelectItem>
+                          <SelectItem value="nai-diffusion-4-5">V4.5 Full（实验性）</SelectItem>
+                          <SelectItem value="nai-diffusion-4-5-curated">V4.5 Curated（实验性）</SelectItem>
+                          <SelectItem value="nai-diffusion-3">V3 Anime</SelectItem>
                         </SelectContent>
                       </Select>
                     </FormItem>
