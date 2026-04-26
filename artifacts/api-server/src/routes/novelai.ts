@@ -8,6 +8,14 @@ const NOVELAI_API_URL = "https://image.novelai.net/ai/generate-image";
 interface CharacterInput {
   prompt: string;
   negativePrompt?: string;
+  referenceImage?: string;
+  referenceStrength?: number;
+}
+
+interface VibeInput {
+  imageBase64: string;
+  infoExtracted: number;
+  strength: number;
 }
 
 router.post("/novelai/generate", async (req, res) => {
@@ -28,6 +36,7 @@ router.post("/novelai/generate", async (req, res) => {
     smea = false,
     smeaDyn = false,
     characters = [],
+    vibes = [],
   } = req.body as {
     apiKey?: string;
     model?: string;
@@ -45,6 +54,7 @@ router.post("/novelai/generate", async (req, res) => {
     smea?: boolean;
     smeaDyn?: boolean;
     characters?: CharacterInput[];
+    vibes?: VibeInput[];
   };
 
   if (!apiKey) {
@@ -76,6 +86,28 @@ router.post("/novelai/generate", async (req, res) => {
 
   const hasCharacters = charPositiveCaptions.length > 0;
 
+  // Build characterPrompts array (V4) — includes per-character reference images
+  const characterPrompts = characters
+    .filter(c => c.prompt?.trim())
+    .map(c => {
+      const entry: Record<string, unknown> = {
+        prompt: c.prompt.trim(),
+        uc: (c.negativePrompt ?? "").trim(),
+        center: { x: 0.5, y: 0.5 },
+      };
+      if (c.referenceImage) {
+        entry.reference_image = c.referenceImage;
+        entry.reference_strength = c.referenceStrength ?? 0.6;
+      }
+      return entry;
+    });
+
+  // Build vibe transfer arrays
+  const hasVibes = vibes.length > 0;
+  const referenceImageMultiple = vibes.map(v => v.imageBase64);
+  const referenceInfoExtractedMultiple = vibes.map(v => v.infoExtracted);
+  const referenceStrengthMultiple = vibes.map(v => v.strength);
+
   const novelaiPayload = {
     input: prompt,
     model,
@@ -106,8 +138,14 @@ router.post("/novelai/generate", async (req, res) => {
       extra_noise_seed: actualSeed,
       prompt,
       negative_prompt: negativePrompt,
+      // Vibe Transfer
+      ...(hasVibes && {
+        reference_image_multiple: referenceImageMultiple,
+        reference_information_extracted_multiple: referenceInfoExtractedMultiple,
+        reference_strength_multiple: referenceStrengthMultiple,
+      }),
       ...(isV4Model && {
-        characterPrompts: [],
+        characterPrompts,
         v4_prompt: {
           caption: {
             base_caption: prompt,
