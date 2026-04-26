@@ -166,7 +166,14 @@ router.post("/novelai/generate", async (req, res) => {
     const status = response.status;
     if (status === 401) return "API Key 无效，请检查后重试";
     if (status === 402) return "账户点数不足，请充值后再试";
-    if (status === 429) return "请求过于频繁，请稍后再试";
+    if (status === 429) return "请求过于频繁（NovelAI 限流），请等几秒后再试";
+    if (status === 500) {
+      try {
+        const body = await response.text();
+        console.error(`[NovelAI] 500 response body:`, body.slice(0, 500));
+      } catch { /* ignore */ }
+      return "NovelAI 服务器暂时不稳定，请稍等片刻后重试";
+    }
     try {
       const body = await response.text();
       console.error(`[NovelAI] ${status} response body:`, body.slice(0, 500));

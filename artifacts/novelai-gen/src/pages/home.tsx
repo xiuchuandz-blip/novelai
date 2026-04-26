@@ -216,7 +216,16 @@ export default function Home() {
       },
       onError: (err) => {
         const apiMsg = (err.data as { error?: string } | null)?.error;
-        const description = apiMsg || err.message || "网络错误或参数不正确";
+        let description = apiMsg || err.message || "未知错误";
+        // Friendlier messages for common network-layer failures
+        if (!apiMsg) {
+          const msg = (err.message ?? "").toLowerCase();
+          if (msg.includes("failed to fetch") || msg.includes("networkerror") || msg.includes("load failed")) {
+            description = "网络连接中断，请检查网络后重试（若使用代理请确保代理正常）";
+          } else if (msg.includes("abort")) {
+            description = "请求被中断，请重新点击生成";
+          }
+        }
         toast({ variant: "destructive", title: "生成失败", description });
       }
     });
